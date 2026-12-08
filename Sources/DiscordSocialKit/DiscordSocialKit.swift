@@ -23,6 +23,7 @@ public final class DiscordManager: ObservableObject {
 
 	// Add artwork cache
 	private var artworkCache: [String: URL] = [:]
+	private var failedArtworkIDs: Set<String> = []
 
 	@Published public private(set) var isReady = false
 	@Published public private(set) var isAuthenticated = false
@@ -371,6 +372,70 @@ public final class DiscordManager: ObservableObject {
 		return urlString.count >= 1 && urlString.count <= 256
 	}
 
+	private func normalizeForMatch(_ value: String) -> String {
+		value
+			.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+			.lowercased()
+			.replacingOccurrences(of: "[^a-z0-9]+", with: " ", options: .regularExpression)
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+	}
+
+	private func deezerArtworkURL(title: String, artist: String) async -> URL? {
+		let query = "\(artist) \(title)"
+		guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+			let url = URL(string: "https://api.deezer.com/search?q=\(encoded)&limit=5")
+		else {
+			return nil
+		}
+
+		var request = URLRequest(url: url)
+		request.timeoutInterval = 5
+
+		do {
+			let (data, response) = try await URLSession.shared.data(for: request)
+			guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+				return nil
+			}
+			guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+				let results = json["data"] as? [[String: Any]]
+			else {
+				return nil
+			}
+
+			let wantedTitle = normalizeForMatch(title)
+			let wantedArtist = normalizeForMatch(artist)
+
+			for result in results {
+				let resultTitle = normalizeForMatch(result["title"] as? String ?? "")
+				let resultArtist = normalizeForMatch(
+					(result["artist"] as? [String: Any])?["name"] as? String ?? ""
+				)
+
+				let titleMatches =
+					resultTitle == wantedTitle ||
+					resultTitle.contains(wantedTitle) ||
+					wantedTitle.contains(resultTitle)
+				let artistMatches =
+					resultArtist == wantedArtist ||
+					resultArtist.contains(wantedArtist) ||
+					wantedArtist.contains(resultArtist)
+
+				guard titleMatches, artistMatches else { continue }
+				guard let album = result["album"] as? [String: Any],
+					let cover = album["cover_xl"] as? String,
+					let coverURL = URL(string: cover),
+					validateAssetURL(coverURL)
+				else { continue }
+
+				return coverURL
+			}
+		} catch {
+			print("⚠️ Deezer artwork lookup failed: \(error)")
+		}
+
+		return nil
+	}
+
 	public func updateRichPresence(
 		id: String, title: String, artist: String, duration: TimeInterval,
 		currentTime: TimeInterval,
@@ -408,40 +473,24 @@ public final class DiscordManager: ObservableObject {
 		var assets = Discord_ActivityAssets()
 		Discord_ActivityAssets_Init(&assets)
 
-		// Prefer the artwork URL from the now playing info (Apple Music).
-		if let artworkURL = artworkURL, validateAssetURL(artworkURL) {
-			artworkCache[id] = artworkURL
-
-			var artworkStr = makeDiscordString(from: artworkURL.absoluteString)
-			var hoverText = makeDiscordString(from: "\(title) by \(artist)")
-
-			Discord_ActivityAssets_SetLargeImage(&assets, &artworkStr)
-			Discord_ActivityAssets_SetLargeText(&assets, &hoverText)
-		} else if let cachedArtwork = artworkCache[id] {
-			var artworkStr = makeDiscordString(from: cachedArtwork.absoluteString)
-			var hoverText = makeDiscordString(from: "\(title) by \(artist)")
-
-			Discord_ActivityAssets_SetLargeImage(&assets, &artworkStr)
-			Discord_ActivityAssets_SetLargeText(&assets, &hoverText)
-		} else {
-			// Fetch and cache if not found
-			do {
-				let song = try await MCatalog.song(id: MusicItemID(rawValue: id), fetch: [.albums])
-				if let artworkURL = song.albums?.first?.artwork?.url(width: 600, height: 600),
-					validateAssetURL(artworkURL)
-				{
-					// Cache the URL
-					artworkCache[id] = artworkURL
-
-					var artworkStr = makeDiscordString(from: artworkURL.absoluteString)
-					var hoverText = makeDiscordString(from: "\(title) by \(artist)")
-
-					Discord_ActivityAssets_SetLargeImage(&assets, &artworkStr)
-					Discord_ActivityAssets_SetLargeText(&assets, &hoverText)
-				}
-			} catch {
-				print("⚠️ Failed to fetch artwork: \(error)")
+		// Use a public Deezer cover URL. Apple Music's now-playing URL can be
+		// rejected by Discord, which invalidates the whole activity.
+		var resolvedArtwork: URL? = artworkCache[id]
+		if resolvedArtwork == nil, !failedArtworkIDs.contains(id) {
+			resolvedArtwork = await deezerArtworkURL(title: title, artist: artist)
+			if let resolvedArtwork {
+				artworkCache[id] = resolvedArtwork
+			} else {
+				failedArtworkIDs.insert(id)
 			}
+		}
+
+		if let resolvedArtwork {
+			var artworkStr = makeDiscordString(from: resolvedArtwork.absoluteString)
+			var hoverText = makeDiscordString(from: "\(title) by \(artist)")
+
+			Discord_ActivityAssets_SetLargeImage(&assets, &artworkStr)
+			Discord_ActivityAssets_SetLargeText(&assets, &hoverText)
 		}
 
 		// Add assets to activity
@@ -512,6 +561,7 @@ public final class DiscordManager: ObservableObject {
 	public func clearPlayback() {
 		currentPlaybackInfo = nil
 		artworkCache.removeAll()  // Clear cache when playback stops
+		failedArtworkIDs.removeAll()
 		clearRichPresence()
 	}
 
