@@ -402,14 +402,22 @@ public final class DiscordManager: ObservableObject {
 		Discord_Activity_Init(&activity)
 
 		// Set activity type first
-		Discord_Activity_SetType(&activity, Discord_ActivityTypes_Playing)
+		Discord_Activity_SetType(&activity, Discord_ActivityTypes_Listening)
 
 		// Set up asset
 		var assets = Discord_ActivityAssets()
 		Discord_ActivityAssets_Init(&assets)
 
-		// Check cache first
-		if let cachedArtwork = artworkCache[id] {
+		// Prefer the artwork URL from the now playing info (Apple Music).
+		if let artworkURL = artworkURL, validateAssetURL(artworkURL) {
+			artworkCache[id] = artworkURL
+
+			var artworkStr = makeDiscordString(from: artworkURL.absoluteString)
+			var hoverText = makeDiscordString(from: "\(title) by \(artist)")
+
+			Discord_ActivityAssets_SetLargeImage(&assets, &artworkStr)
+			Discord_ActivityAssets_SetLargeText(&assets, &hoverText)
+		} else if let cachedArtwork = artworkCache[id] {
 			var artworkStr = makeDiscordString(from: cachedArtwork.absoluteString)
 			var hoverText = makeDiscordString(from: "\(title) by \(artist)")
 
