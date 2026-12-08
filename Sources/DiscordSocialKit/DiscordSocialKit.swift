@@ -1,4 +1,4 @@
-//
+﻿//
 //  DiscordSocialKit.swift
 //  DiscordSocialKit
 //
@@ -45,7 +45,7 @@ public final class DiscordManager: ObservableObject {
 	private var cachedUserData: UserData?
 
 	public func startPresenceUpdates() {
-		print("🎮 Starting Discord Rich Presence")
+		print("ðŸŽ® Starting Discord Rich Presence")
 		isRunning = true
 		Task { @MainActor in
 			await startUpdates()
@@ -53,7 +53,7 @@ public final class DiscordManager: ObservableObject {
 	}
 
 	public func stopPresenceUpdates() {
-		print("🛑 Stopping Discord Rich Presence")
+		print("ðŸ›‘ Stopping Discord Rich Presence")
 		isRunning = false
 		Task { @MainActor in
 			await stopUpdates()
@@ -84,7 +84,7 @@ public final class DiscordManager: ObservableObject {
 
 		// Get user ID first
 		let userId = Discord_UserHandle_Id(&userHandle)
-		print("🆔 Got user ID: \(userId)")
+		print("ðŸ†” Got user ID: \(userId)")
 
 		// Get username
 		var usernameStr = Discord_String()
@@ -103,7 +103,7 @@ public final class DiscordManager: ObservableObject {
 			return "Unknown User"
 		}()
 
-		print("👤 Got username: \(username)")
+		print("ðŸ‘¤ Got username: \(username)")
 
 		// Get display name
 		var displayNameStr = Discord_String()
@@ -122,7 +122,7 @@ public final class DiscordManager: ObservableObject {
 			return nil
 		}()
 
-		print("📝 Got display name: \(globalName ?? "none")")
+		print("ðŸ“ Got display name: \(globalName ?? "none")")
 
 		// Get avatar URL
 		var avatarUrlStr = Discord_String()
@@ -148,7 +148,7 @@ public final class DiscordManager: ObservableObject {
 			return nil
 		}()
 
-		print("🖼️ Got avatar URL: \(avatarURL?.absoluteString ?? "none")")
+		print("ðŸ–¼ï¸ Got avatar URL: \(avatarURL?.absoluteString ?? "none")")
 
 		// Cache and update
 		let userData = UserData(
@@ -165,31 +165,31 @@ public final class DiscordManager: ObservableObject {
 			self.avatarURL = avatarURL
 			self.userId = userId
 
-			print("✅ User info updated in UI")
+			print("âœ… User info updated in UI")
 		}
 	}
 
 	private let statusCallback: Discord_Client_OnStatusChanged = {
 		status, error, errorDetail, userData in
 		let manager = Unmanaged<DiscordManager>.fromOpaque(userData!).takeUnretainedValue()
-		print("🔄 Status changed: \(status)")
+		print("ðŸ”„ Status changed: \(status)")
 
 		Task { @MainActor in
 			if error != Discord_Client_Error_None {
-				print("❌ Connection Error: \(error) - Details: \(errorDetail)")
+				print("âŒ Connection Error: \(error) - Details: \(errorDetail)")
 				manager.handleError("Connection error \(error): \(errorDetail)")
 				return
 			}
 
 			switch status {
 			case Discord_Client_Status_Ready:
-				print("✅ Client is ready!")
+				print("âœ… Client is ready!")
 				manager.isReady = true
 				if manager.username == nil {
 					manager.fetchUserInfo()
 				}
 			case Discord_Client_Status_Connected:
-				print("🔗 Client connected!")
+				print("ðŸ”— Client connected!")
 				manager.isAuthenticated = true
 				manager.isAuthorizing = false
 				manager.errorMessage = nil
@@ -199,10 +199,10 @@ public final class DiscordManager: ObservableObject {
 					manager.globalName = cached.globalName
 					manager.avatarURL = cached.avatarURL
 					manager.userId = cached.userId
-					print("📋 Restored cached user data")
+					print("ðŸ“‹ Restored cached user data")
 				}
 			case Discord_Client_Status_Disconnected:
-				print("❌ Client disconnected")
+				print("âŒ Client disconnected")
 				manager.isAuthenticated = false
 				manager.isReady = false
 			default:
@@ -221,7 +221,7 @@ public final class DiscordManager: ObservableObject {
 	}
 
 	private func setupClient() {
-		print("🚀 Initializing Discord SDK...")
+		print("ðŸš€ Initializing Discord SDK...")
 
 		// Create client and retain pointer
 		let client = UnsafeMutablePointer<Discord_Client>.allocate(capacity: 1)
@@ -272,7 +272,7 @@ public final class DiscordManager: ObservableObject {
 			}
 		}
 
-		print("✨ Discord SDK initialized successfully")
+		print("âœ¨ Discord SDK initialized successfully")
 	}
 
 	// Thread-safe getter for the client
@@ -310,7 +310,7 @@ public final class DiscordManager: ObservableObject {
 
 	public func clearRichPresence() {
 		guard let client = getClient() else { return }
-		print("🧹 Clearing rich presence...")
+		print("ðŸ§¹ Clearing rich presence...")
 
 		Discord_Client_ClearRichPresence(client)
 	}
@@ -325,16 +325,16 @@ public final class DiscordManager: ObservableObject {
 	private static let richPresenceCallback:
 		@convention(c) (UnsafeMutablePointer<Discord_ClientResult>?, UnsafeMutableRawPointer?) ->
 			Void = { result, userData in
-				print("📣 Rich Presence callback received")
+				print("ðŸ“£ Rich Presence callback received")
 				guard let contextPtr = userData?.assumingMemoryBound(to: RichPresenceContext.self)
 				else {
-					print("❌ Rich Presence callback: No context")
+					print("âŒ Rich Presence callback: No context")
 					return
 				}
 
 				let context = contextPtr.pointee
 				defer {
-					print("🧹 Cleaning up Rich Presence buffers")
+					print("ðŸ§¹ Cleaning up Rich Presence buffers")
 					context.namePtr.deallocate()
 					context.detailsPtr.deallocate()
 					context.statePtr.deallocate()
@@ -343,7 +343,7 @@ public final class DiscordManager: ObservableObject {
 
 				if let result = result {
 					if Discord_ClientResult_Successful(result) {
-						print("✅ Rich Presence updated successfully!")
+						print("âœ… Rich Presence updated successfully!")
 					} else {
 						var errorStr = Discord_String()
 						Discord_ClientResult_Error(result, &errorStr)
@@ -356,13 +356,13 @@ public final class DiscordManager: ObservableObject {
 									),
 									encoding: .utf8
 								) ?? "Unknown error"
-							print("❌ Rich Presence update failed: \(errorMessage)")
+							print("âŒ Rich Presence update failed: \(errorMessage)")
 						} else {
-							print("❌ Rich Presence update failed: No error message available")
+							print("âŒ Rich Presence update failed: No error message available")
 						}
 					}
 				} else {
-					print("❌ Rich Presence update failed: No result")
+					print("âŒ Rich Presence update failed: No result")
 				}
 			}
 
@@ -430,7 +430,7 @@ public final class DiscordManager: ObservableObject {
 				return coverURL
 			}
 		} catch {
-			print("⚠️ Deezer artwork lookup failed: \(error)")
+			print("âš ï¸ Deezer artwork lookup failed: \(error)")
 		}
 
 		return nil
@@ -442,22 +442,22 @@ public final class DiscordManager: ObservableObject {
 		artworkURL: URL? = nil
 	) async {
 		guard let client = getClient() else {
-			print("⚠️ Cannot update Rich Presence: No client")
+			print("âš ï¸ Cannot update Rich Presence: No client")
 			return
 		}
 
 		guard isAuthenticated else {
-			print("⚠️ Cannot update Rich Presence: Not authenticated")
+			print("âš ï¸ Cannot update Rich Presence: Not authenticated")
 			return
 		}
 
 		// Skip empty updates
 		if title.isEmpty || artist.isEmpty {
-			print("⚠️ Skipping empty rich presence update")
+			print("âš ï¸ Skipping empty rich presence update")
 			return
 		}
 
-		print("📝 Rich Presence Update Request:")
+		print("ðŸ“ Rich Presence Update Request:")
 		print("- Title: \(title)")
 		print("- Artist: \(artist)")
 		print("- Duration: \(duration)")
@@ -467,7 +467,7 @@ public final class DiscordManager: ObservableObject {
 		Discord_Activity_Init(&activity)
 
 		// Set activity type first
-		Discord_Activity_SetType(&activity, Discord_ActivityTypes_Playing)
+		Discord_Activity_SetType(&activity, Discord_ActivityTypes_Listening)
 
 		// Set up asset
 		var assets = Discord_ActivityAssets()
@@ -526,7 +526,7 @@ public final class DiscordManager: ObservableObject {
 		let startTime = UInt64((now - currentTime) * 1000)
 		let endTime = UInt64((now - currentTime + duration) * 1000)
 
-		print("🕒 Setting timestamps: start=\(startTime)ms, end=\(endTime)ms")
+		print("ðŸ•’ Setting timestamps: start=\(startTime)ms, end=\(endTime)ms")
 
 		Discord_ActivityTimestamps_SetStart(&timestamps, startTime)
 		Discord_ActivityTimestamps_SetEnd(&timestamps, endTime)
@@ -542,7 +542,7 @@ public final class DiscordManager: ObservableObject {
 		let contextPtr = UnsafeMutablePointer<RichPresenceContext>.allocate(capacity: 1)
 		contextPtr.initialize(to: context)
 
-		print("🎵 Sending activity update to Discord...")
+		print("ðŸŽµ Sending activity update to Discord...")
 		Discord_Client_UpdateRichPresence(
 			client, &activity, Self.richPresenceCallback, nil, contextPtr)
 	}
@@ -587,18 +587,18 @@ public final class DiscordManager: ObservableObject {
 	) async {
 		await MainActor.run {
 			guard let context = modelContext else {
-				print("❌ No ModelContext available")
+				print("âŒ No ModelContext available")
 				return
 			}
 
 			do {
-				print("💾 Saving new token...")
+				print("ðŸ’¾ Saving new token...")
 
 				// Clear existing tokens
 				let descriptor = FetchDescriptor<DiscordToken>()
 				let existingTokens = try context.fetch(descriptor)
 				for token in existingTokens {
-					print("🗑️ Removing old token: \(token.tokenId)")
+					print("ðŸ—‘ï¸ Removing old token: \(token.tokenId)")
 					context.delete(token)
 				}
 
@@ -613,11 +613,11 @@ public final class DiscordManager: ObservableObject {
 				context.insert(token)
 				try context.save()
 
-				print("✅ Token saved successfully")
+				print("âœ… Token saved successfully")
 				print("- ID: \(token.tokenId)")
 				print("- Expires: \(String(describing: token.expiresAt))")
 			} catch {
-				print("❌ Failed to save token: \(error)")
+				print("âŒ Failed to save token: \(error)")
 				print("Error details: \(error.localizedDescription)")
 			}
 		}
@@ -625,7 +625,7 @@ public final class DiscordManager: ObservableObject {
 
 	private func loadExistingToken() -> DiscordToken? {
 		guard let context = modelContext else {
-			print("❌ Cannot load token: No ModelContext available")
+			print("âŒ Cannot load token: No ModelContext available")
 			return nil
 		}
 
@@ -635,10 +635,10 @@ public final class DiscordManager: ObservableObject {
 
 		do {
 			let tokens = try context.fetch(descriptor)
-			print("🔍 Found \(tokens.count) tokens in store")
+			print("ðŸ” Found \(tokens.count) tokens in store")
 			return tokens.first
 		} catch {
-			print("❌ Failed to fetch tokens: \(error)")
+			print("âŒ Failed to fetch tokens: \(error)")
 			return nil
 		}
 	}
@@ -657,7 +657,7 @@ public final class DiscordManager: ObservableObject {
 	}
 
 	private func stopUpdates() async {
-		print("⏹️ Stopping presence updates")
+		print("â¹ï¸ Stopping presence updates")
 		// Stop timer first
 		updateTimer?.invalidate()
 		updateTimer = nil
@@ -677,7 +677,7 @@ public final class DiscordManager: ObservableObject {
 	private func startUpdates() async {
 		await stopUpdates()  // Clear any existing timer first
 
-		print("▶️ Starting presence updates")
+		print("â–¶ï¸ Starting presence updates")
 		
 		// Perform an immediate update if we have playback info
 		if let info = self.currentPlaybackInfo,
@@ -685,7 +685,7 @@ public final class DiscordManager: ObservableObject {
 			self.isReady,
 			self.isRunning
 		{
-			print("⚡ Performing immediate presence update")
+			print("âš¡ Performing immediate presence update")
 			await self.updateRichPresence(
 				id: info.id,
 				title: info.title,
@@ -733,12 +733,12 @@ public final class DiscordManager: ObservableObject {
 			let refreshToken = token.refreshToken,
 			token.needsRefresh
 		else {
-			print("⚠️ No valid refresh token available")
+			print("âš ï¸ No valid refresh token available")
 			return
 		}
 		let refreshStr = makeDiscordString(from: refreshToken)
 
-		print("🔄 Refreshing token using refresh token")
+		print("ðŸ”„ Refreshing token using refresh token")
 		Discord_Client_RefreshToken(
 			getClient(),
 			applicationId,
@@ -754,15 +754,15 @@ public final class DiscordManager: ObservableObject {
 			guard let token = loadExistingToken(),
 				let accessToken = token.accessToken
 			else {
-				print("⚠️ No existing token found or token invalid")
+				print("âš ï¸ No existing token found or token invalid")
 				return
 			}
 
 			if token.needsRefresh {
-				print("🔄 Token needs refresh, initiating refresh flow")
+				print("ðŸ”„ Token needs refresh, initiating refresh flow")
 				Task { await refreshTokenIfNeeded() }
 			} else {
-				print("✅ Using existing valid token")
+				print("âœ… Using existing valid token")
 				let accessStr = makeDiscordString(from: accessToken)
 				Discord_Client_UpdateToken(
 					getClient(),
@@ -771,7 +771,7 @@ public final class DiscordManager: ObservableObject {
 					{ result, userData in
 						let manager = Unmanaged<DiscordManager>.fromOpaque(userData!)
 							.takeUnretainedValue()
-						print("🔑 Loaded token from storage, connecting to Discord...")
+						print("ðŸ”‘ Loaded token from storage, connecting to Discord...")
 						Discord_Client_Connect(manager.getClient())
 					},
 					nil,
@@ -795,7 +795,7 @@ public final class DiscordManager: ObservableObject {
 				encoding: .utf8)
 		{
 
-			print("🎟️ Received new token from Discord")
+			print("ðŸŽŸï¸ Received new token from Discord")
 			Task { @MainActor in
 				await manager.updateStoredToken(
 					accessToken: tokenStr,
@@ -811,7 +811,7 @@ public final class DiscordManager: ObservableObject {
 					{ result, userData in
 						let manager = Unmanaged<DiscordManager>.fromOpaque(userData!)
 							.takeUnretainedValue()
-						print("🔑 Token updated, connecting to Discord...")
+						print("ðŸ”‘ Token updated, connecting to Discord...")
 						Discord_Client_Connect(manager.getClient())
 					},
 					nil,
@@ -819,7 +819,7 @@ public final class DiscordManager: ObservableObject {
 				)
 			}
 		} else {
-			print("❌ Failed to parse token data from Discord")
+			print("âŒ Failed to parse token data from Discord")
 		}
 	}
 
@@ -852,7 +852,7 @@ public final class DiscordManager: ObservableObject {
 		}
 
 		guard var verifier = manager.verifier else {
-			manager.handleError("❌ Authentication Error: No verifier available")
+			manager.handleError("âŒ Authentication Error: No verifier available")
 			return
 		}
 
@@ -873,7 +873,7 @@ public final class DiscordManager: ObservableObject {
 					bytes: UnsafeRawBufferPointer(start: refreshPtr, count: Int(refreshToken.size)),
 					encoding: .utf8)
 			{
-				print("🎟️ Received token from auth flow")
+				print("ðŸŽŸï¸ Received token from auth flow")
 
 				// Save token first
 				Task { @MainActor in
@@ -884,14 +884,14 @@ public final class DiscordManager: ObservableObject {
 					)
 
 					// Then update client token
-					print("🔑 Updating client with new token...")
+					print("ðŸ”‘ Updating client with new token...")
 					let accessStr = manager.makeDiscordString(from: tokenStr)
 					Discord_Client_UpdateToken(
 						manager.getClient(),
 						Discord_AuthorizationTokenType_Bearer,
 						accessStr,
 						{ result, userData in
-							print("🔌 Connecting with new token...")
+							print("ðŸ”Œ Connecting with new token...")
 							let manager = Unmanaged<DiscordManager>.fromOpaque(userData!)
 								.takeUnretainedValue()
 							Discord_Client_Connect(manager.getClient())
